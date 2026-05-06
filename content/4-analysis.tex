@@ -1,0 +1,227 @@
+\section{结果分析}
+
+本设计成功构建了基于 ICESat-2 和 Sentinel-2 的浅海地形反演模型，通过对神经网络模型展开训练与测试，达成了金海湾区域的高精度地形监测，验证了该方法在浅海地形反演中的有效性。
+
+\subsection{模型性能评估}
+
+\subsubsection{权重分析}
+
+将ATLAS数据和Sentinel-2的B1（蓝色）、B2（绿色）、B3（红色）、B4（近红外）和B5（植被红边1）波段作为输入参数，使用多层感知机（MLP）和卷积神经网络（CNN）两种模型进行训练。取输入层的各个输入参数的权重的绝对值之和作为该参数在模型中的权重得分（见表\ref{MLP模型权重分数}和表\ref{CNN模型权重分数}）。通过分析两种模型的权重分数，可以得出，ATLAS数据在两种模型中均占据了最重要的位置，其次是 Sentinel-2 的 B5 波段（植被红边1），B4 波段（红色）和 B2 波段（蓝色）也对模型的预测结果有较大影响。
+
+\begin{table}[htb]
+  \centering
+  \caption{MLP模型权重分数}
+  \label{MLP模型权重分数}
+  \begin{tabular}{ccc}
+\toprule
+        参数名称    & 权重得分  & 权重占比排名 \\
+\midrule
+        ATLAS       & 0.2993    & 1 \\
+        B1          & 0.1913    & 5 \\
+        B2          & 0.2043    & 4 \\
+        B3          & 0.1640    & 6 \\
+        B4          & 0.2243    & 3 \\
+        B5	        & 0.2482    & 2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htb]
+  \centering
+  \caption{CNN模型权重分数}
+  \label{CNN模型权重分数}
+  \begin{tabular}{ccc}
+\toprule
+        参数名称    & 权重得分  & 权重占比排名 \\
+\midrule
+        ATLAS       & 0.0779    & 1 \\
+        B1          & 0.0571    & 6 \\
+        B2          & 0.0638    & 4 \\
+        B3          & 0.0622    & 5 \\
+        B4          & 0.0660    & 3 \\
+        B5	        & 0.0698    & 2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{精度分析}
+
+设第$i$个信号区的预测值为 $y_{pred}$，实际值为 $y_{true}$，每个信号区的误差为$\hat{y}$。则该数据集的平均误差为可以用式\ref{average_error}表示。
+
+\begin{equation}
+    \hat{y} = \frac{1}{n}\sum_{i=1}^{n}(y_{pred,i} - y_{true,i})
+\label{average_error}
+\end{equation}
+
+利用该公式，可以对两种模型的预测结果进行精度分析。通过计算平均误差，可以评估模型在浅海地形反演中的表现。
+
+（1）MLP模型
+
+经过训练后得到的MLP模型使用式\ref{average_error}计算得到的平均误差结果如表\ref{MLP模型平均误差}所示。可以看出，MLP模型在测试集、训练集和全部数据上的平均误差均较小，表明该模型在浅海地形反演中具有较高的精度。
+
+\begin{table}[htb]
+  \centering
+  \caption{MLP模型平均误差}
+  \label{MLP模型平均误差}
+  \begin{tabular}{ccc}
+\toprule
+        数据集    & 平均误差（m）  \\
+\midrule
+        测试集       & 0.0449    \\
+        训练集       & 0.0379    \\
+        全部数据     & 0.0393    \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+通过对比预测结果与实际地形数据（见图\ref{MLP结果对比图}），可以看出模型在整体趋势和局部细节上均有较好的表现。即使在潮沟和沙脊等地形单元的反演中，该模型也能表现出较高的精度。
+
+综上所述，MLP模型对浅海地形的整体走势具有较强拟合能力，并且在浅海地形反演中表现出了较高的精度和鲁棒性。该模型在大多数情况下都能够较好地拟合浅海地区的实际地形，而且对复杂地形的反演效果较为良好。
+
+（2）CNN模型
+
+经过训练后得到的CNN模型使用式\ref{average_error}计算得到的平均误差结果如表\ref{MLP模型平均误差}所示。可以看出，CNN模型在测试集、训练集和全部数据上的平均误差均较小，但整体性能低于MLP模型。
+
+\begin{table}[htb]
+  \centering
+  \caption{CNN模型平均误差}
+  \label{CNN模型平均误差}
+  \begin{tabular}{ccc}
+\toprule
+        数据集    & 平均误差(m)  \\
+\midrule
+        测试集       & 0.1571    \\
+        训练集       & 0.1617    \\
+        全部数据     & 0.1608    \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+通过对比预测结果与实际地形数据（见图\ref{CNN结果对比图}），可以看出CNN模型在整体趋势上有一定的拟合能力，但在局部细节上存在较大偏差。尤其是在潮沟和沙脊等复杂地形单元的反演中，该模型的表现不如MLP模型。可以注意到，该模型的推理结果在距离沿轨距离约3500米处的潮沟区域出现了较大误差。在这个深度约为2.5米，宽度约为20米的潮沟区域，模型的预测结果与实际地形数据存在约为0.5米的误差。这可能是由于该模型在处理复杂地形时的局部拟合能力不足，才会在相对较窄的潮沟区域出现较大偏差。
+
+综上所述，CNN模型在浅海地形反演中表现出一定的能力，但整体性能低于MLP模型。该模型在大多数情况下能够较好地拟合浅海地区的实际地形，但在复杂地形单元的反演中存在一定的局限性。
+
+\subsubsection{$R^2$分析}
+
+$R^2$分析（R-squared Analysis） 也称为决定系数分析，是统计学和回归分析中用于评估模型拟合优度的重要指标，用于衡量因变量的变异中可由自变量解释的比例。它的值介于0到1之间，越接近1，说明模型对数据的拟合效果越好；越接近0，说明模型的预测能力越差。式\ref{R2公式}为R²的计算公式。
+
+\begin{equation}
+R^2 = 1 - \frac{SS_{res}}{SS_{tot}}
+\label{R2公式}
+\end{equation}
+
+其中，$SS_{res}$为残差平方和，用于观测值与模型预测值之间的误差平方和，反映模型未解释的变异，式\ref{SSres公式}为其计算公式；$SS_{tot}$为总平方和，用于观测值与因变量均值之间的变异，反映因变量的总体波动，式\ref{SStot公式}为其计算公式。
+
+\begin{equation}
+SS_{res} = \sum_{i=1}^{n} (y_i - \hat{y_i})^2
+\label{SSres公式}
+\end{equation}
+
+\begin{equation}
+SS_{tot} = \sum_{i=1}^{n} (y_i - \bar{y})^2
+\label{SStot公式}
+\end{equation}
+
+在多元线性回归问题中，$R^2$ 可以反映所有自变量共同解释因变量变异的比例，帮助判断模型是否包含足够的解释变量。当比较多个预测模型时，$R^2$ 更高的模型通常拟合效果更优。但$R^2$值较高仅说明模型具备了拟合历史数据的能力，但可能存在过拟合等问题，导致对新数据的预测能力差。所以还需要结合其他指标如均方根误差（Root Mean Square Error，RMSE）、平均绝对误差（Mean Absolute Error，MAE）进行综合评估。
+
+MAE和RMSE是统计学和机器学习中常用的回归模型评估指标，主要用于衡量模型预测值与实际观测值之间的误差大小。两者的核心区别在于对误差的处理方式分别为绝对值和平方值，这导致它们在计算时的敏感度不同。MAE是对误差的绝对值求平均，而RMSE则是对误差的平方求平均后再开方。由于平方运算会放大较大的误差，因此RMSE对异常值更为敏感，而MAE则相对稳健。MAE的计算公式为式\ref{MAE公式}，RMSE的计算公式为式\ref{RMSE公式}。
+
+\begin{equation}
+\text{MAE} = \frac{1}{n} \sum_{i=1}^{n} |y_i - \hat{y_i}|
+\label{RMSE公式}
+\end{equation}
+
+\begin{equation}
+\text{RMSE} = \sqrt{\frac{1}{n} \sum_{i=1}^{n} (y_i - \hat{y_i})^2}
+\label{MAE公式}
+\end{equation}
+
+其中，$n$为样本数量，$y_i$为第$i$个样本的实际观测值，$\hat{y_i}$为模型对第$i$个样本的预测值。
+
+（1）MLP模型
+
+如图\ref{MLP模型R2分析图}所示，MLP模型的R²值为0.9904，MAE为0.0639，RMSE为0.0909。这表明在浅海地形反演任务中，MLP模型具有较高的拟合优度和较低的预测误差。R²值接近1，说明模型能够很好地解释因变量的变异，MAE和RMSE值较小，表明模型的预测结果与实际观测值之间的误差较小。
+
+（2）CNN模型
+
+如图\ref{CNN模型R2分析图}所示，CNN模型的R²值为0.9466，MAE为0.1548，RMSE为0.2146。其中，R²值虽然也接近1，但MAE值和RMSE值明显高于MLP模型。这表明CNN模型在浅海地形反演任务中的拟合优度和预测精度相对MLP模型较低。
+
+\begin{figure}
+	\centering
+	\includegraphics[width=0.6\textwidth]{mlp r2.png}
+        \caption{MLP模型R²分析图}
+        \label{MLP模型R2分析图}
+\end{figure}
+
+\begin{figure}
+        \centering
+        \includegraphics[width=0.6\textwidth]{cnn r2.png}
+        \caption{CNN模型R²分析图}
+        \label{CNN模型R2分析图}
+\end{figure}
+
+\subsubsection{对比分析}
+
+通过对比两种模型的预测误差和R²值分析结果，可以得出结论：MLP模型在浅海地形反演中表现优于CNN模型，具有更高的精度和更好的局部细节拟合能力。这表明在浅海地形反演任务中，使用多层感知机模型可能更为合适。
+
+\subsection{插值结果分析}
+
+通过观察插值结果图可以发现，模型的推理结果在有点云数据附近反演地形走向的整体趋势上都表现良好，但使用克里金插值的部分，在结果图上表现出了平坦的趋势线，这表明模型在处理复杂地形方面的能力不足。这种现象可能是由于激光点云数据的缺失，以及模型在训练过程中对局部细节的捕捉能力不足导致的其在某些复杂地形单元的反演结果上出现了平滑化的趋势。
+
+另一方面，还可以注意到模型推理的误差可能会随着深度的增加而增大。这可能是因为潮汐周期和水体透明度的变化会影响激光雷达信号的穿透深度，导致ICESat-2 光子有效穿透深度有限，水底光子能够返回的概率也有所偏差。而在部分复杂的地形单元的反演结果存在平滑现象，表明模型对局部复杂地貌的分辨率受限。考虑到ICESat-2 点云数据的空间分辨率与 Sentinel-2 影像存在尺度差异，导致栅格化过程中也可能引入插值误差。此外，GMRT 数据集插值生成的参考 DEM 缺乏实地验证，可能存在系统性偏差。
+
+本设计提出的多源遥感融合方案表明，即便不依赖地面控制点和实地采集的数据，仅凭借卫星采集的光子点云数据与多光谱影像数据，依旧能够实现精度较高的浅海地形反演。
+
+\begin{figure}
+	\centering
+	\includegraphics[width=0.85\textwidth]{Predictions vs Actually MLP.png}
+	\caption{MLP结果对比图}
+	\label{MLP结果对比图}
+\end{figure}
+\begin{figure}
+    \centering
+    \includegraphics[width=0.85\textwidth]{Predictions vs Actually CNN.png}
+    \caption{CNN结果对比图}
+    \label{CNN结果对比图}
+\end{figure}
+
+
+\begin{figure}[!htb]
+    \centering
+    \begin{subfigure}[t]{0.6\linewidth}
+        \captionsetup{justification=centering} %ugly hacks
+        \begin{minipage}[b]{1\linewidth}
+        \includegraphics[width=1\linewidth]{interpolation MLP.png}
+        \caption{MLP推理插值结果图}
+        \end{minipage}
+    \end{subfigure}\\
+    \begin{subfigure}[t]{0.6\linewidth}
+        \captionsetup{justification=centering} %ugly hacks
+        \begin{minipage}[b]{1\linewidth}
+        \includegraphics[width=1\linewidth]{interpolation CNN.png}
+        \caption{CNN推理插值结果图}
+        \end{minipage}
+    \end{subfigure}\\
+    \begin{subfigure}[t]{0.6\linewidth}
+        \captionsetup{justification=centering} %ugly hacks
+        \begin{minipage}[b]{1\linewidth}
+        \includegraphics[width=1\linewidth]{contrast DEM.png}
+        \caption{原始DEM}
+        \end{minipage}
+    \end{subfigure}
+    \caption{插值结果对比图}
+    \label{插值结果对比图}
+\end{figure}
+
+
+
+
+
+
+
+
+
+
+
+
+

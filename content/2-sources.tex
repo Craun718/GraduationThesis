@@ -1,0 +1,91 @@
+\section{实验区与数据源}
+
+\subsection{实验区域概况}
+
+本次实验主要着眼于广西北海金海湾景区一带，金海湾景区是广西北海滨海国家湿地公园的合理利用区，位于北海市东南隅大冠沙。距离北海市中心约15.00 km，拥有将近4.50 km的海岸线，面积约400.00公顷。实验区概况如图\ref{实验区概况图}所示。
+
+\begin{figure}[hbt]
+	\centering
+	\includegraphics[width=1.0\textwidth]{satellite_map.png}
+	\caption{实验区概况图}
+	\label{实验区概况图}
+\end{figure}
+
+\subsection{数据准备}
+
+\subsubsection{Sentinel-2卫星数据}
+
+欧洲航天局（European Space Agency，ESA）的“哥白尼计划”（Copernicus Programme）又称全球环境与安全监测计划，其目的主要是使用卫星收集数据，以进行环境监测和灾害应对，包括且不仅限于空气质量预报、干旱和荒漠化的早期探测、海水质量测量以及风暴预警等。Sentinel-2是该计划的第二颗卫星，其遥感影像具有高空间分辨率和高时间分辨率的特点，是光学遥感应用领域重要的数据源之一\cite{苏伟}。
+
+本次实验所使用的多光谱数据为Sentinel-2在2024年12月期间采集的多光谱影像数据。Sentinel-2由两颗位于同一轨道的相同卫星组成，运行在高度为 786 公里的太阳同步轨道上，可在光学领域以高空间分辨率进行成像。两颗 Sentinel-2相位相差 180°，单颗卫星的重访频率为 10 天，整个星座的重访频率为 5 天。Sentinel-2 任务中的每颗卫星都携带一个光学多光谱仪 (MSI)，可对共计 13 个光谱波段进行采样，若按空间分辨率进行分类，则包含3个 60 米波段、6个 20 米波段以及4个 10 米波段。包含3个经典 RGB 波段（蓝色（493nm）、绿色（560nm）和红色（665nm））和近红外（833nm）波段以及4个 VNIR 植被红边光谱域中的窄波段（704nm、740nm、783nm、865nm）和 2 个较宽的 SWIR 波段（~1610nm 和 ~2190nm），云屏蔽波段和大气校正波段 (气溶胶443nm 和水蒸气945nm) 以及卷云检测波段 (1374nm)。轨道幅宽为 290 公里。卫星寿命为 7.25 年，其中包括 3 个月的在轨调试阶段。已提供电池和推进剂，可供卫星运行 12 年，包括报废时的脱轨操作。主要用于为哥白尼计划的各种服务和应用提供支持。本次实验所要用到的 L2A 级产品是 L1C 级产品的大气校正表面反射率产品。该数据可以在欧洲航天局数据平台(\href{https://browser.dataspace.copernicus.eu}{https://browser.dataspace.copernicus.eu}) 下载。
+
+\subsubsection{ICESAT-2卫星数据}
+
+ICESat 于 2003 年至 2009 年运行，为冰冻圈科学界以及海洋、陆地和大气科学界提供了重要的测高测量数据\cite{markus_ice_2017}。ICESat-2 是 ICESat 系列的的第二颗卫星，于 2018 年 9 月 15 日发射，该卫星的主要用途是是在光子水平上获取参考 WGS84 椭球体的地球地理定位表面高程。ICESat-2 的 ATLAS 是一种能够探测单光子并计算其反射点位置的激光雷达\cite{ranndal_evaluation_2021}，能够以每秒发射 10 000 个沿轨道间隔为 0.7 m 的激光脉冲\cite{朱长明}，并由一个单一的激光分裂成六个光束\cite{chen_towards_2022}。这6条光束可分为3组（gt1、gt2、gt3），间距约为3.3km，每组包含2条轨迹(L 和R)，间距约为90 m\cite{刘明启}。该卫星及其光子计数 LiDAR 不仅能够以前所未有的空间细节测量地球表面高程\cite{Tian}，而且提供有关地球系统其他组成部分的重要信息\cite{abdalati_icesat-2_2010}，还能满足广泛的水深测量应用\cite{Parrish}。其为在沿海浅水区获取测深数据提供了一种很有前途的解决方案\cite{ye_shallow_2024}。目前该卫星提供了陆地 / 植被（ATL08）、冰盖（ATL06）、内陆水域（ATL13）等特定地表的数据产品\cite{lian_extraction_2022}。
+
+
+本次实验所使用的激光雷达数据为ICESat-2在2024年12月期间采集的一条经过实验区的光子束条带。并通过比较激光脉冲在绕地球运行时从地面反射回接收器所需的时间来推测地球表面的高度。能够测量海冰、陆地冰、森林冠层、水高度、城市地区等的海拔高度。本次实验所用到的{ATL 03}数据产品已经根据地球物理现象对高度进行了校正。该数据可在美国航空航天局（\href{https://search.earthdata.nasa.gov/search}{https://search.earthdata.nasa.gov/search}）下载。 
+
+\subsubsection{DEM数据}
+
+本次实验所使用的DEM数据为哥伦比亚大学拉蒙特-多尔蒂地球观测站提供的 GMRT 数据集。GMRT数据集是该观测站对全球科学家和科研机构收集的多波束声呐数据进行收集和整理后形成并合并为一个多分辨率的不断更新的全球高程网格汇编数据。该综合数据集的应用始于 1992 年的海脊多波束综合项目（Ridge Multibeam Synthesis Project，RMBS），现在已经涵盖了全球海洋和近岸海域的测深数据。该数据现在可在GMRT项目主页（\href{https://www.gmrt.org/}{https://www.gmrt.org/}）下载。
+
+\subsection{辅助数据获取}
+
+\subsubsection{提取水体范围}
+
+考虑到地表覆盖分类数据在水陆交界地带可能存在误分类问题，因此，不宜直接使用土地覆盖类型数据集。本设计使用了高分辨率多光谱光学影像进行水体范围提取。Sentinel-2作为中高分辨率的光学卫星，其多光谱数据适合用于水体信息的提取。
+
+目前，在遥感领域在光学影像上现有的水体指数等相关算法，为监测提供了强大的工具，但它们仍面临挑战，在地形多变或云层干扰等复杂背景下，水体边缘常被遗漏\cite{yang2024}。所以本设计采用了WatNet算法\cite{luo_applicable_2021}对海洋的水体边界进行了识别。
+
+\begin{figure}[hbt]
+	\centering
+	\includegraphics[width=1.0\textwidth]{watnet archite.jpg}
+	\caption{WatNet算法架构示意图}
+	\label{WatNet算法架构示意图}
+\end{figure}
+
+WatNet算法是一种基于 Sentinel-2 影像的用于地表水体测绘的深度卷积神经网络，该算法架构如图\ref{WatNet算法架构示意图}所示。其使用带有 MobileNetv2 \cite{sandler_mobilenetv2_2019}主干网的 Deeplabv3+ \cite{chen_rethinking_2017}作为主要模型结构，使用空洞空间金字塔池化模块（Atrous Spatial Pyramid Pooling module，ASPP module）\cite{yang_denseaspp_2018}来进行多尺度特征提取。此外，还设计了一些简单而有效的修改来改进基于卫星图像的地表水测绘。
+
+图\ref{水体提取结果图}为使用WatNet算法提取水体得到的结果图。
+
+\begin{figure}[hbt]
+	\centering
+	\includegraphics[width=0.8\textwidth]{watnet_map.png}
+	\caption{水体提取结果图}
+	\label{水体提取结果图}
+\end{figure}
+
+\subsubsection{高分辨率DEM数据获取}
+
+虽然GMRT数据集的空间分辨率与{Copernicus DEM}数据集和{ALOS World 3D}数据集相比，空间精度较低。但是由于其拥有较好的较高的测高精度和海底覆盖率，其在海洋和近岸海域的应用中仍然具有重要的参考价值。所以本设计采用了经双三次插值法（Bicubic interpolation）处理后，所生成的高分辨率DEM数据。
+
+\begin{figure}[hbt]
+	\centering
+	\includegraphics[width=0.8\textwidth]{DEM_map.png}
+	\caption{实验区DEM}
+	\label{实验区DEM}
+\end{figure}
+
+首先，要根据近邻点与P点的相对位置来计算该点前的权值，所以要构造一个BiCubic函数。设待插值点坐标为$(x,y)$，近邻点坐标为$(x_{i},y_{j})$，则BiCubic函数的权值$W(x)$和$W(y)$可表示为\ref{bicubic_interpolation}式。其中，a插值平滑度的参数。
+
+\begin{equation}
+	W(x) =
+	\begin{cases}
+		(a+2)|x|^3-(a+2)|x|^3+1,     & for\quad|x| \le 1       \\
+		a|x|^{3}-5a|x|^{2}+8a|x|-4a, & for\quad1 \ge |x| \le 2 \\
+		0                            & \text{otherwise}        \\
+	\end{cases}
+\label{bicubic_weight}
+\end{equation}
+
+获取权值后，对近邻点的像素值执行加权运算，得到最终的像素值：
+
+\begin{equation}
+	f(x,y)=\sum_{i=0}^{3}\sum_{j=0}^{3}\,f(x_{i},y_{j})W(x-x_{i})W(y-y_{j})
+\label{bicubic_interpolation}
+\end{equation}
+
+其中，$f(x,y)$为插值后的像素值，$f(x_{i},y_{j})$为近邻点的像素值，$W(x-x_{i})$和$W(y-y_{j})$分别为x和y方向的权重值。
+
+经双三次插值法处理后得到的高分辨率DEM数据如图\ref{实验区DEM}所示。该数据集的空间分辨率为10米，覆盖了实验区的整个范围。

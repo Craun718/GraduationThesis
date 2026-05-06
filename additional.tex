@@ -1,0 +1,707 @@
+%!TEX root = ../GLUTthesis.tex
+\section{附录} 
+
+
+这是本设计所用的核心代码:
+
+（1）光子降噪处理
+\begin{lstlisting}[language={Python}, caption={}]
+import math
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from pathlib import Path
+from sklearn.cluster import OPTICS
+
+from utils.denoise import *
+from utils.data_io import *
+from utils.plot import *
+
+path_str = "processed_ATL03_20221230185202_01561807_006_02_gt3r_cut.csv"
+data_path = Path(path_str)
+
+df = None
+with open(data_path, 'r') as f:
+    df = pd.read_csv(f)
+    
+print(df.columns)
+
+df["point_type"] = PointType.NotClassified.value
+print(df["point_type"].dtypes)
+
+sea_level, water_surface = get_sea_level(df, n_sigmas=0.8)
+
+print(f"sea_level: {sea_level}, limit: {water_surface}")
+
+df.loc[
+    (df["Height (m MSL)"] > water_surface[0])
+    & (df["Height (m MSL)"] < water_surface[1]),
+    "point_type",
+] = PointType.WaterSurface.value
+
+df.loc[(df["Height (m MSL)"] >= water_surface[1]), "point_type"] = PointType.Noise.value
+
+# 筛选出高度低于水面的数据
+underwater_mask = df["Height (m MSL)"] < water_surface[0]
+
+# 获取需要调整高度的数据列
+under_water_point = df.loc[underwater_mask, "Height (m MSL)"]
+
+# 调整高度
+real_depth = under_water_point.apply(get_real_depth, args=(sea_level,))
+
+# 将调整后的高度赋值回原数据框
+df.loc[underwater_mask, "Height (m MSL)"] = sea_level - real_depth
+
+get_plt(df)
+
+under_water_point = df.loc[underwater_mask].copy()
+noise_points = optics_clustering_denoise(under_water_points=under_water_point)
+original_indices = under_water_point.index[noise_points]
+df.loc[original_indices, "point_type"] = PointType.Noise.value
+
+df = df.loc[df["point_type"] != PointType.Noise.value]
+
+save_csv(df, data_path, "denoise", True)
+\end{lstlisting}
+
+（2）光子反栅格化处理
+\begin{lstlisting}[language={Python}, caption={}]
+from pathlib import Path
+
+import pandas as pd
+import numpy as np
+
+from utils.data_io import *
+
+data_path = Path("processed_ATL03_20221230185202_01561807_006_02_gt3r_cut_denoise.csv")
+data = get_csv(data_path)
+
+print(data.columns)
+print("\n-------------------------\n")
+# 只选择需要的列
+data = data[
+    [
+        "Time (sec)",
+        "Delta Time (sec)",
+        "Longitude (deg)",
+        "UTM Easting (m)",
+        "UTM Northing (m)",
+        "Cross-Track (m)",
+        "Along-Track (m)",
+        "Height (m HAE)",
+        "Height (m MSL)",
+        "Solar Elevation (deg)",
+        "point_type",
+    ]
+]
+
+print(data.columns)
+
+from utils.denoise import PointType, get_normal_distribution
+from utils.plot import get_plt
+
+under_water_point = data.loc[data["point_type"] == PointType.LandSurface.value]
+
+block = {}
+
+for index, point in under_water_point.iterrows():
+    id = point["Along-Track (m)"] // 10
+    id = int(id)
+    if id not in block:
+        block[id] = []
+    block[id].append(point)
+
+new_ds = []
+available_keys = sorted(list(block.keys()))
+for id in available_keys:
+    ds = pd.DataFrame(block[id])
+    if (id + 1) in available_keys:
+        # 如果块是连续的则扩展窗口
+        ds = pd.concat([ds, pd.DataFrame(block[id + 1])])
+
+    ds["point_type"] = PointType.LandSurface.value
+    heights = ds["Height (m MSL)"].values
+    mu, sigma = get_normal_distribution(heights)
+    if sigma > 1:
+        ds.loc[
+            (ds["Height (m MSL)"] < mu - 0.5 * sigma)
+            | (ds["Height (m MSL)"] > mu + 0.5 * sigma),
+            "point_type",
+        ] = PointType.Noise.value
+    new_ds.append(ds)
+
+seafloor_point = pd.concat(new_ds)
+
+get_plt(
+    seafloor_point, x="Along-Track (m)", y="Height (m MSL)", title="underwater point"
+)
+
+blocks = []
+block_num = set()
+
+for id in block.keys():
+    ds = pd.DataFrame(block[id])
+    ds = ds.loc[ds["point_type"] == PointType.LandSurface.value]
+    block_num.add(len(ds))
+
+    # icesat-2的激光点间隔是0.7m
+    # 每个block大小是5m
+    # 如果block的点数小于一定值，说明这个block是无效的
+    if len(ds) < 2:
+        continue
+    else:
+        blocks.append(id)
+    
+print(f"有效的block数量: {len(blocks)}")
+print(f"block内可能的数量: {block_num}")
+
+bs = []
+tmp = []
+for id in blocks:
+    if len(tmp) < 1:
+        tmp.append(id)
+        continue
+
+    if id - tmp[-1] == 1:
+        tmp.append(id)
+    else:
+        bs.append(tmp)
+        tmp = []
+        tmp.append(id)
+
+select_ids = max(bs, key=len)
+print(f"最大连续block的数量: {len(select_ids)}")
+print(f"最大连续block: {select_ids}")
+
+from utils.anti_rasterization import get_keypoint
+
+# 复制data.columns
+key_points = pd.DataFrame(columns=data.columns)
+for id in select_ids:
+    ds = pd.DataFrame(block[id])
+    kp = get_keypoint(ds).to_frame().T
+    key_points = pd.concat([key_points, kp], ignore_index=True)
+
+print(
+    "key_points Along-Track (m):\n"
+    + key_points["Along-Track (m)"][:10].to_string(index=False)
+)
+print(f"key_points数量: {len(key_points)}")
+
+save_csv(key_points, "keypoints", tag="centers")
+
+print(f"len of key_points: {len(key_points)}")
+get_plt(
+    key_points,
+    x="Along-Track (m)",
+    y="Height (m MSL)",
+    title="key points",
+    curve=True,
+    straight=True,
+    k=2,
+    bc_type="not-a-knot",
+    interpolations=10000,
+)
+\end{lstlisting}
+
+（3）多层感知机模型训练
+\begin{lstlisting}[language={Python}, caption={}]
+from tqdm import tqdm
+
+import pandas as pd
+import numpy as np
+
+import torch
+import torch.nn as nn
+from torch.utils.data import TensorDataset, DataLoader
+from sklearn.preprocessing import StandardScaler
+from sklearn.model_selection import train_test_split
+import matplotlib.pyplot as plt
+
+from d2l import torch as d2l
+
+# 读取数据
+df = pd.read_csv("dataset_train.csv")
+
+# 特征和标签
+X_cols = [
+    "Height (m MSL)",
+    "B1",
+    "B2",
+    "B3",
+    "B4",
+    "B5",
+]
+Y_col = "real_height"
+
+batch_size=16
+num_epochs = 50
+lr = 0.001
+acc_diff = 0.1
+
+# 取出特征和标签
+data_X = df[X_cols].values
+data_Y = df[Y_col].values
+
+# 对输入特征做归一化，但不对Height (m MSL)做归一化
+scaler = StandardScaler()
+X_cols_no_height = X_cols.copy()
+X_cols_no_height.remove("Height (m MSL)")
+data_X_scaled = df[X_cols_no_height].values
+scaled_part = scaler.fit_transform(data_X_scaled)
+# 拼接未归一化的Height (m MSL)和归一化后的其他特征
+height_col = df[["Height (m MSL)"]].values
+# 保证顺序一致
+if X_cols[0] == "Height (m MSL)":
+    data_X = np.concatenate([height_col, scaled_part], axis=1)
+else:
+    data_X_dict = {"Height (m MSL)": height_col}
+    for i, col in enumerate(X_cols_no_height):
+        data_X_dict[col] = scaled_part[:, i:i+1]
+    data_X = np.concatenate([data_X_dict[col] for col in X_cols], axis=1)
+
+# 划分为训练集和测试集，确保不重合
+X_train, X_test, y_train, y_test = train_test_split(
+    data_X, data_Y, test_size=0.2, random_state=42, shuffle=True, stratify=None
+)
+
+# 检查GPU
+DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+# 转为Tensor并放到DEVICE
+train_X = torch.tensor(X_train, dtype=torch.float32).to(DEVICE)
+train_Y = torch.tensor(y_train, dtype=torch.float32).unsqueeze(1).to(DEVICE)
+test_X = torch.tensor(X_test, dtype=torch.float32).to(DEVICE)
+test_Y = torch.tensor(y_test, dtype=torch.float32).unsqueeze(1).to(DEVICE)
+
+# 构建数据集和数据加载器
+train_dataset = TensorDataset(train_X, train_Y)
+train_loader = DataLoader(train_dataset, batch_size, shuffle=True)
+test_dataset = TensorDataset(test_X, test_Y)
+test_loader = DataLoader(test_dataset, batch_size, shuffle=False)
+
+
+# 定义MLP模型
+class MLP(nn.Module):
+    def __init__(self, input_dim):
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Linear(input_dim, 32),
+            nn.ReLU(),
+            nn.Linear(32, 16),
+            nn.ReLU(),
+            nn.Linear(16, 1),
+        )
+
+    def forward(self, x):
+        return self.net(x)
+
+
+
+model = MLP(input_dim=train_X.shape[1]).to(DEVICE)
+criterion = nn.MSELoss()
+optimizer = torch.optim.Adam(model.parameters(), lr=lr)
+
+# 用于保存每个epoch的loss和acc
+loss_list = []
+train_acc_list = []
+test_acc_list = []
+
+for epoch in range(num_epochs):
+    epoch_loss = 0
+    correct_train = 0
+    total_train = 0
+    for batch_X, batch_Y in train_loader:
+        pred = model(batch_X)
+        loss = criterion(pred, batch_Y)
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
+        epoch_loss += loss.item()
+        correct_train += (torch.abs(pred - batch_Y) <= acc_diff).sum().item()
+        total_train += batch_Y.size(0)
+    train_acc = correct_train / total_train
+
+    # 计算测试集acc
+    model.eval()
+    correct_test = 0
+    total_test = 0
+    with torch.no_grad():
+        for batch_X, batch_Y in test_loader:
+            pred = model(batch_X)
+            correct_test += (torch.abs(pred - batch_Y) <= acc_diff).sum().item()
+            total_test += batch_Y.size(0)
+    test_acc = correct_test / total_test
+    model.train()
+
+    # 保存loss和acc
+    loss_list.append(epoch_loss / len(train_loader))
+    train_acc_list.append(train_acc)
+    test_acc_list.append(test_acc)
+
+    if (epoch + 1) % (num_epochs / 10) == 0 or epoch == num_epochs - 1:
+        loss = epoch_loss / len(train_loader)
+        tqdm.write(
+            f"Epoch {epoch + 1}/{num_epochs}, Loss: {loss:.4f}, Train Acc: {train_acc:.4f}, Test Acc: {test_acc:.4f}"
+        )
+
+print("\n#########################\n")
+# 特征重要性分析
+with torch.no_grad():
+    weights = model.net[0].weight.abs().mean(dim=0).cpu().numpy()
+    feature_importance = list(zip(X_cols, weights))
+    feature_importance.sort(key=lambda x: x[1], reverse=True)
+    print("Feature importance (descending):")
+    for name, score in feature_importance:
+        print(f"{name}: {score:.4f}")
+print("\n#########################\n")
+
+# 测试集评估
+with torch.no_grad():
+    model.eval()
+    test_loss = 0
+    for batch_X, batch_Y in test_loader:
+        pred = model(batch_X)
+        loss = criterion(pred, batch_Y)
+        test_loss += loss.item()
+    test_loss /= len(test_loader)
+    print(f"Test Loss: {test_loss:.4f}")
+    model.train()
+print(f"Final: Train Acc: {train_acc_list[-1]:.4f}, Test Acc: {test_acc_list[-1]:.4f}")
+
+print("\n#########################\n")
+
+# 画出loss和acc曲线
+plt.figure()
+plt.title('Training Curve')
+plt.plot(loss_list, label='Loss')
+plt.plot(train_acc_list, label='Train Acc')
+plt.plot(test_acc_list, label='Test Acc')
+plt.xlabel('Epoch')
+plt.legend()
+plt.show()
+
+with open("MLP.txt", "w", encoding="utf-8") as f:
+    f.write("Feature importance (descending):\n")
+    for name, score in feature_importance:
+        f.write(f"{name}: {score:.4f}\n")
+    f.write("\n#########################\n")
+    f.write(f"Final: Train Acc: {train_acc_list[-1]:.4f}, Test Acc: {test_acc_list[-1]:.4f}\n")
+    f.write(f"Test Loss: {test_loss:.4f}\n")
+\end{lstlisting}
+
+（4）卷积神经网络模型训练
+\begin{lstlisting}[language={Python}, caption={}]
+from tqdm import tqdm
+
+import pandas as pd
+import numpy as np
+
+import torch
+import torch.nn as nn
+from torch.utils.data import TensorDataset, DataLoader
+from sklearn.preprocessing import StandardScaler
+from sklearn.model_selection import train_test_split
+import matplotlib.pyplot as plt
+
+# 读取数据
+df = pd.read_csv("dataset_train.csv")
+
+# 特征和标签
+X_cols = [
+    "Height (m MSL)",
+    "B1",
+    "B2",
+    "B3",
+    "B4",
+    "B5",
+]
+Y_col = "real_height"
+
+batch_size=16
+acc_diff = 0.1
+
+# 取出特征和标签
+data_X = df[X_cols].values
+data_Y = df[Y_col].values
+
+# 对输入特征做归一化，但不对Height (m MSL)做归一化
+scaler = StandardScaler()
+X_cols_no_height = X_cols.copy()
+X_cols_no_height.remove("Height (m MSL)")
+data_X_scaled = df[X_cols_no_height].values
+scaled_part = scaler.fit_transform(data_X_scaled)
+# 拼接未归一化的Height (m MSL)和归一化后的其他特征
+height_col = df[["Height (m MSL)"]].values
+# 保证顺序一致
+if X_cols[0] == "Height (m MSL)":
+    data_X = np.concatenate([height_col, scaled_part], axis=1)
+else:
+    data_X_dict = {"Height (m MSL)": height_col}
+    for i, col in enumerate(X_cols_no_height):
+        data_X_dict[col] = scaled_part[:, i:i+1]
+    data_X = np.concatenate([data_X_dict[col] for col in X_cols], axis=1)
+
+# 划分为训练集和测试集，确保不重合
+X_train, X_test, y_train, y_test = train_test_split(
+    data_X, data_Y, test_size=0.2, random_state=42, shuffle=True, stratify=None
+)
+
+# 检查GPU
+DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+# 转为Tensor并放到DEVICE
+train_X = torch.tensor(X_train, dtype=torch.float32).to(DEVICE)
+train_Y = torch.tensor(y_train, dtype=torch.float32).unsqueeze(1).to(DEVICE)
+test_X = torch.tensor(X_test, dtype=torch.float32).to(DEVICE)
+test_Y = torch.tensor(y_test, dtype=torch.float32).unsqueeze(1).to(DEVICE)
+
+# 构建数据集和数据加载器
+train_dataset = TensorDataset(train_X, train_Y)
+train_loader = DataLoader(train_dataset, batch_size, shuffle=True)
+test_dataset = TensorDataset(test_X, test_Y)
+test_loader = DataLoader(test_dataset, batch_size, shuffle=False)
+
+
+# 定义CNN模型
+class CNN(nn.Module):
+    def __init__(self, input_dim):
+        super().__init__()
+        self.conv = nn.Sequential(
+            nn.Conv1d(1, 32, kernel_size=3, padding=1),
+            nn.MaxPool1d(kernel_size=2),
+            nn.Conv1d(32, 64, kernel_size=3, padding=1),
+            nn.MaxPool1d(kernel_size=2)
+        )   
+        # 计算池化后特征长度
+        pooled_length = input_dim
+        pooled_length = pooled_length // 2  # 第一次MaxPool1d
+        pooled_length = pooled_length // 2  # 第二次MaxPool1d
+        self.fc = nn.Sequential(
+            nn.Flatten(),
+            nn.Linear(64 * pooled_length, 16),
+            nn.ReLU(),
+            nn.Linear(16, 1)
+        )
+
+    def forward(self, x):
+        # x shape: [batch, features] -> [batch, 1, features]
+        x = x.unsqueeze(1)
+        x = self.conv(x)
+        x = self.fc(x)
+        return x
+
+num_epochs = 50
+lr = 0.0001
+
+model = CNN(input_dim=train_X.shape[1]).to(DEVICE)
+criterion = nn.MSELoss()
+optimizer = torch.optim.Adam(model.parameters(), lr=lr)
+
+# 用于保存每个epoch的loss和acc
+loss_list = []
+train_acc_list = []
+test_acc_list = []
+
+for epoch in range(num_epochs):
+    epoch_loss = 0
+    correct_train = 0
+    total_train = 0
+    for batch_X, batch_Y in train_loader:
+        pred = model(batch_X)
+        loss = criterion(pred, batch_Y)
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
+        epoch_loss += loss.item()
+        correct_train += (torch.abs(pred - batch_Y) <= acc_diff).sum().item()
+        total_train += batch_Y.size(0)
+    train_acc = correct_train / total_train
+
+    # 计算测试集acc
+    model.eval()
+    correct_test = 0
+    total_test = 0
+    with torch.no_grad():
+        for batch_X, batch_Y in test_loader:
+            pred = model(batch_X)
+            correct_test += (torch.abs(pred - batch_Y) <= acc_diff).sum().item()
+            total_test += batch_Y.size(0)
+    test_acc = correct_test / total_test
+    model.train()
+
+    # 保存loss和acc
+    loss_list.append(epoch_loss / len(train_loader))
+    train_acc_list.append(train_acc)
+    test_acc_list.append(test_acc)
+
+    if (epoch + 1) % (num_epochs / 10) == 0 or epoch == num_epochs - 1:
+        loss = epoch_loss / len(train_loader)
+        tqdm.write(
+            f"Epoch {epoch + 1}/{num_epochs}, Loss: {loss:.4f}, Train Acc: {train_acc:.4f}, Test Acc: {test_acc:.4f}"
+        )
+
+print("\n#########################\n")
+# 特征重要性分析
+with torch.no_grad():
+    # 取第一个全连接层的权重
+    weights = model.fc[1].weight.abs().mean(dim=0).cpu().numpy()
+    feature_importance = list(zip(X_cols, weights))
+    feature_importance.sort(key=lambda x: x[1], reverse=True)
+    print("Feature importance (descending):")
+    for name, score in feature_importance:
+        print(f"{name}: {score:.4f}")
+print("\n#########################\n")
+
+# 测试集评估
+with torch.no_grad():
+    model.eval()
+    test_loss = 0
+    for batch_X, batch_Y in test_loader:
+        pred = model(batch_X)
+        loss = criterion(pred, batch_Y)
+        test_loss += loss.item()
+    test_loss /= len(test_loader)
+    print(f"Test Loss: {test_loss:.4f}")
+    model.train()
+print(f"Final: Train Acc: {train_acc_list[-1]:.4f}, Test Acc: {test_acc_list[-1]:.4f}")
+
+print("\n#########################\n")
+
+# 画出loss和acc曲线
+plt.figure()
+plt.title('Training Curve')
+plt.plot(loss_list, label='Loss')
+plt.plot(train_acc_list, label='Train Acc')
+plt.plot(test_acc_list, label='Test Acc')
+plt.ylim(0, 1.1)
+plt.xlabel('Epoch')
+plt.legend()
+plt.show()
+
+with open("CNN.txt", "w", encoding="utf-8") as f:
+    f.write("Feature importance (descending):\n")
+    for name, score in feature_importance:
+        f.write(f"{name}: {score:.4f}\n")
+    f.write("\n#########################\n")
+    f.write(f"Final: Train Acc: {train_acc_list[-1]:.4f}, Test Acc: {test_acc_list[-1]:.4f}\n")
+    f.write(f"Test Loss: {test_loss:.4f}\n")
+\end{lstlisting}
+
+（5）克里金插值计算
+\begin{lstlisting}[language={Python}, caption={}]
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from pykrige.ok import OrdinaryKriging
+from loguru import logger
+from osgeo import gdal
+
+from utils.property import ICESAT2Properties
+
+# 读取数据
+input_csv = Path("kriging.csv")
+output_tif = Path("kriging_results.tif")
+
+expand_factor = 2
+
+logger.info(f"读取输入CSV文件: {input_csv}")
+data = pd.read_csv(input_csv)
+lables = [
+    ICESAT2Properties.Latitude.value,
+    ICESAT2Properties.Longitude.value,
+    ICESAT2Properties.Height_MSL.value,
+]
+
+logger.info("检查并删除缺失值...")
+for label in lables:
+    data = data[data[label].notna()]
+
+x = data["Longitude (deg)"].values
+y = data["Latitude (deg)"].values
+z = data["Height (m MSL)"].values
+
+logger.info(f"数据点数量: {len(x)}")
+logger.info("开始执行格网插值...")
+# 计算原始数据范围
+x_min, x_max = np.min(x), np.max(x)
+y_min, y_max = np.min(y), np.max(y)
+
+# 计算扩展后的范围
+x_range = x_max - x_min
+y_range = y_max - y_min
+
+x_min_expanded = x_min - (expand_factor - 1) * x_range / 2
+x_max_expanded = x_max + (expand_factor - 1) * x_range / 2
+y_min_expanded = y_min - (expand_factor - 1) * y_range / 2
+y_max_expanded = y_max + (expand_factor - 1) * y_range / 2
+
+# 构建扩展后的网格
+grid_lon = np.linspace(x_min_expanded, x_max_expanded, 1000)
+grid_lat = np.linspace(y_min_expanded, y_max_expanded, 1000)
+grid_x, grid_y = np.meshgrid(grid_lon, grid_lat)
+
+# 执行普通克里金插值
+logger.info("开始执行普通克里金插值...")
+OK = OrdinaryKriging(
+    x,
+    y,
+    z,
+    variogram_model="spherical",  # 可选用'linear'、'exponential'、'gaussian'等
+    verbose=False,
+    enable_plotting=False,
+)
+
+logger.info("执行插值...")
+z_interp, ss = OK.execute("grid", grid_lon, grid_lat)
+
+# 创建GeoTIFF文件（地理参考信息已更新）
+driver = gdal.GetDriverByName('GTiff')
+dataset = driver.Create(
+    str(output_tif),
+    z_interp.shape[1],  # width
+    z_interp.shape[0],  # height
+    1,                  # band count
+    gdal.GDT_Float32    # 数据类型
+)
+
+# 设置地理参考（GDAL geotransform）
+geotransform = (
+    grid_lon[0] - (grid_lon[1] - grid_lon[0]) / 2,  # top left x
+    grid_lon[1] - grid_lon[0],                      # w-e pixel resolution
+    0.0,                                            # rotation (0 if north is up)
+    grid_lat[-1] + (grid_lat[1] - grid_lat[0]) / 2, # top left y
+    0.0,                                            # rotation (0 if north is up)
+    -(grid_lat[1] - grid_lat[0])                    # n-s pixel resolution (negative)
+)
+
+dataset.SetGeoTransform(geotransform)
+dataset.SetProjection('EPSG:4326')
+# 写入数据
+band = dataset.GetRasterBand(1)
+band.WriteArray(z_interp)
+band.FlushCache()
+dataset = None
+print(f"GeoTIFF文件已保存至: {output_tif}")
+
+# 可视化插值结果（带扩展区域）
+plt.figure(figsize=(12, 10))
+contour = plt.contourf(grid_x, grid_y, z_interp, levels=50, cmap="jet", extend="both")
+cbar = plt.colorbar(contour)
+cbar.set_label("Height (m MSL)")
+
+# 标记原始数据点范围
+# plt.scatter(x, y, c=z, cmap='jet', edgecolor='k', s=50, zorder=5)
+plt.title("Kriging interpolation results", fontsize=16)
+plt.xlabel("Longitude (deg)", fontsize=14)
+plt.ylabel("Latitude (deg)", fontsize=14)
+plt.legend()
+plt.tight_layout()
+plt.savefig("kriging_interpolation_expanded.png", dpi=300)
+plt.show()
+
+\end{lstlisting}

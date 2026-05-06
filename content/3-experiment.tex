@@ -1,0 +1,579 @@
+\section{数据处理}
+
+\subsection{Sentinel-2数据处理}
+
+\subsubsection{数据预处理}
+
+{Sentinel-2 Level-1C Collection 1} 提供经过了正射校正的大气顶部（TOA）反射率数据，该数据具备亚像素级的多光谱和多时相配准精度，其预处理步骤包括大气校正、几何校正、辐射校正等；Sen2Cor 作为用于 {Sentinel-2 Level-2A} 级产品生成和格式化的处理器\cite{Knorn}，可对大气层 1C 级输入数据执行大气、地形和卷云校正，分析气溶胶光学厚度、水蒸气、场景分类图和质量指标，预测地块被云和雪覆盖的概率，并通过 ATCOR 模型创建大气底层正射校正表面反射率产品（BOA）。表\ref{Sentinel-2参数表}列出了 Sentinel-2 L2A 产品的各个波段波长及其主要用途。
+
+\begin{table}[htb]
+  \centering
+  \caption{Sentinel-2 L2A产品的各个波段波长的与主要用途}
+  \label{Sentinel-2参数表}
+  \begin{tabular}{ccccc}
+\toprule
+        波段名称 & 中心波长(nm) & 作用 \\
+\midrule
+        沿海气溶胶(B1)	& 442.7	 & 监测近岸水体和大气中的气溶胶 \\
+        蓝色(B2) 		& 492.4	 & 监测水体和植被并区分不同类型的水体 \\
+        绿色(B3) 		& 559.8	 & 识别植被的生长状况和水体中的悬浮物质等 \\
+        红色(B4) 		& 664.6	 & 评估植被的生长状况和土地覆盖类型的分类 \\
+        植被红边1(B5) 	& 704.1	 & 在植被生长的早期早期阶段发现异常情况 \\
+        植被红边2(B6) 	& 740.5	 & 监测植被的光合作用效率、氮含量等指标 \\
+        植被红边3(B7) 	& 782.8	 & 评估植被的冠层结构和水分状况 \\
+        近红外(B8) 		& 832.8	 & 反演土壤湿度和监测水体的浊度 \\
+        窄近红外(B8A) 	& 864.7	 & 可用于更精细的植被研究和监测 \\
+        水蒸气(B9) 		& 945.1	 & 监测大气中的水蒸气含量\\
+        短波红外1(B11) 	& 1613.7 & 识别植被的健康状况和土地覆盖类型 \\
+        短波红外2(B12) 	& 2202.4 & 监测植被的水分含量和木质素含量 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{影像数据超分辨率处理}
+
+Sen2Res\cite{brodu_super-resolving_2017}是一款由 Nicolas Brodu 开发的Sentinel-2超分处理工具。它可以将 Sentinel-2 产品各个波段的空间分辨率都提高到 10m。本设计利用Sen2Res将Sentinel-2进行超分辨率处理得到较高分辨率作为多光谱被动遥感数据源。
+
+\subsection{ICESAT-2数据处理}
+
+\begin{figure}[hbt]
+	\centering
+	\includegraphics[width=0.8\textwidth]{all.png}
+	\caption{原始点云数据图}
+	\label{原始点云数据图}
+\end{figure}
+
+图\ref{原始点云数据图}为ICESAT-2原始数据的光子点位图。通过使用德克萨斯大学奥斯汀分校维护的PhoREAL（Photon Research and Engineering Analysis Library）地理空间分析工具箱，可以读取含有ICESat-2 ATL03 和 ATL08 数据的 HDF5 文件，在进行处理后可将需要关注的数据以 las 、 csv 或 kml 格式输出。表\ref{ICESAT-2参数表}列出了ICESat-2卫星数据经PhoREAL处理后得到的相关参数及其含义。然后通过目视检查和统计分析，得到数据范围，并初步筛选出包含有效光子点的数据区域（图\ref{初筛点云数据图}）。
+
+\begin{figure}[hbt]
+	\centering
+	\includegraphics[width=0.8\textwidth]{Original Data.png}
+	\caption{初筛点云数据图}
+	\label{初筛点云数据图}
+\end{figure}
+
+\begin{table}[htb]
+  \centering
+  \caption{ICESat-2 卫星数据经 PhoREAL 处理后得到的相关参数及含义}
+  \label{ICESAT-2参数表}
+  \begin{tabular}{ccccc}
+\toprule
+        参数名称 & 含义 \\
+\midrule
+        Time (sec) 	        & 光子探测的绝对时间（单位：秒） \\
+        Delta Time (sec) 	& 相对于轨道起始点的时间偏移量 \\
+        Segment ID 	        & 光子所在的段ID，用于标识光子所属的轨道段 \\
+        GT Num 	                & 波束组（Ground Track）编号 \\
+        Beam Num 	        & 波束编号，区分同一波束组中的不同激光波束 \\
+        Beam Type 	        & 波束类型，包含“strong”（强信号波束）和“weak”（弱信号波束） \\
+        Latitude (deg) 	        & 光子探测时的纬度（单位：度） \\
+        Longitude (deg) 	& 光子探测时的经度（单位：度） \\
+        UTM Easting (m) 	& 横轴墨卡托（UTM）投影下的东向坐标（单位：米） \\
+        UTM Northing (m) 	& 横轴墨卡托（UTM）投影下的北向坐标（单位：米） \\
+        UTM Zone 	        & UTM投影的分带编号 \\
+        UTM Hemisphere 	        & 光子探测时的UTM半球（北半球或南半球） \\
+        Cross-Track (m) 	& 垂直于卫星飞行轨道方向的距离（单位：米） \\
+        Along-Track (m) 	& 沿着卫星飞行轨道方向的距离（单位：米） \\
+        Height (m HAE) 	        & 光子探测时的高度（相对于海平面） \\
+        Height (m MSL) 	        & 光子探测时的高度（相对于平均海平面） \\
+        Classification 	        & 光子分类信息 \\
+        Signal Confidence 	& 信号置信度，表示光子探测的可靠性 \\
+        Solar Elevation (deg) 	& 光子探测时的太阳高度角（单位：度） \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{提取海平面}
+
+原始的 ICESat-2 激光雷达数据中除了地形反射的光子外还包含包含水面反射光子和噪声光子。本设计采用了高斯拟合迭代中值滤波法\cite{杨鑫科}，将ICESat-2激光雷达数据中水面与水下的光子分离。
+
+首先对采集的原始点云进行统计分析后可以得知，光子点云高程频率分布呈现出明显的单峰特征（见图\ref{光子高程频率图}）。由于该峰值位于平均海平面附近，那么可以认为该峰值对应的高度即为平均海平面高度。通过对点云高程数据进行高斯分布拟合，就可以得到平均海平面的高度以及水面的上下界面阈值。
+
+\begin{figure}[hbt]
+	\centering
+	\includegraphics[width=0.8\textwidth]{Elevation frequency.png}
+	\caption{光子高程频率图}
+	\label{光子高程频率图}
+\end{figure}
+
+本设计采用高斯分布模型拟合海平面的高度分布特征。因为海平面在短时间内相对稳定，其高程数据在一定范围内呈正态分布，所以可以用单峰高斯函数拟合点云的高程直方图。通过提取均值μ作为平均海平面，提取3倍标准差3σ作为分割水面的上界面和下界面的阈值，并以此作为动态海平面的上下界面。
+
+假设光子点的高程数据为 $x$，其均值为 $\mu$，标准差为 $\sigma$，则其高程的高斯分布函数可表示为：
+
+\begin{equation}
+	p(x;\mu,\sigma^2) = \frac{1}{\sqrt{2\pi\sigma }} \exp (- \frac{(x-\mu)^2}{2\mu ^2})
+\end{equation}
+
+在水深较浅或潮间带区域，海面可能因波浪等动态因素而略微波动，因此还在拟合时可结合滑动窗口并多次迭代来拟合提高适应性。
+
+\begin{table}[htb]
+  \centering
+  \caption{海平面提取结果}
+  \label{海平面提取结果}
+  \begin{tabular}{ccccc}
+\toprule
+        界面名称 & 高程（m） \\
+\midrule
+        平均海平面	& 0.80731 \\
+        海水上表面 	& 1.07000 \\
+        海水下表面	& 0.54461 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+确定水面的上下界面高度（见表\ref{海平面提取结果}）后，选择位于下界面以下的点作为水下光子点，位于上界面以上的点为噪声点，具体结果见下（图\ref{水下点提取结果图}）。考虑到直接基于高度筛选的水下点仍可能包含水体散射噪声产生的离群点，因此还需要进行进一步优化。
+
+\begin{figure}[hbt]
+	\centering
+	\includegraphics[width=0.8\textwidth]{Water Surface Distinctio.png}
+	\caption{水下点提取结果图}
+	\label{水下点提取结果图}
+\end{figure}
+
+\subsubsection{去除噪声点}
+
+传统欧式距离聚类或DBSCAN算法在处理水下点云时可能因密度变化而失效，而自适应OPTICS算法能更好地适应水下环境的不均匀点云分布，提高水下地形点云的精确度和可用性。
+
+自适应OPTICS算法是一种基于密度的聚类算法。它通过计算核心距离和可达距离，对点云进行密度排序，通过识别不同密度的簇状结构，动态调整参数来适应不同数据分布的特征，从而改善聚类效果的算法。该算法包含两个去噪阶段，即粗去噪阶段和精去噪阶段。在粗去噪阶段，采用直方图阈值化技术去除大量噪声光子，从而为后续去噪步骤节省计算资源和时间。在精去噪阶段，利用 K 近邻（k-nearest neighbor，k-NN）算法计算平均距离并建立一个名为 D 的数据集。随后，将基于密度的带有噪声的空间聚类应用（Density-Based Spatial Clustering of Applications with Noise，DBSCAN）算法应用于数据集 D 进行聚类操作，动态确定OPTICS 算法的最小样本量。自适应OPTICS算法具体流程如图\ref{自适应OPTICS算法流程示意图}所示。
+
+\begin{figure}[hbt]
+	\centering
+	\includegraphics[width=0.8\textwidth]{Adaptive optics.jpg}
+	\caption{自适应OPTICS算法流程示意图}
+	\label{自适应OPTICS算法流程示意图}
+\end{figure}
+
+自适应OPTICS算法与传统DBSCAN不同，无需预先设定全局密度参数。该算法在水下地形起伏变化较大的复杂场景中，能够依据局部点云的稠密程度自动分割有效地形点与散乱噪声点，从而通过自适应调整邻域半径参数过滤噪声。如图\ref{OPTICS算法降噪结果图}所示，经过滤波后，剩余的水下点即为有效水下光子点。
+
+\begin{figure}[hbt]
+	\centering
+	\includegraphics[width=0.8\textwidth]{Optics Clustering Denoise.png}
+	\caption{OPTICS算法降噪结果图}
+	\label{OPTICS算法降噪结果图}
+\end{figure}
+
+\subsubsection{还原真实水深}
+
+在水深测量中，由于水的折射率较高，激光束 进入水中后会发生折射，导致测量结果产生偏差\cite{郭志鹏}。光线折射几何结构如图\ref{水深还原示意图}所示。
+
+\begin{figure}[hbt]
+	\centering
+	\includegraphics[width=0.8\textwidth]{depth of water.png}
+	\caption{水深还原示意图}
+	\label{水深还原示意图}
+\end{figure}
+
+$\theta_1$为激光束的入射角度，$\theta_2$为激光束的折射角度，$n1$、$n2$分别代表空气和水体折射率（空气和水体的折射率一般取 $1.00029$ 和 $1.33469$）。
+
+已知$\theta_1$与$\theta2$之间的关系表示如下：
+
+\begin{equation}
+	n_{1}\sin\theta_{1}=n_{2}\sin\theta_{2}
+\end{equation}
+
+S 与 R 之间的关系如下：
+
+\begin{equation}
+	{\frac{R}{n_{1}}}={\frac{S}{n_{2}}}
+\end{equation}
+
+$\theta1$可根据 ATL03 数据得字段计算得出：
+\begin{equation}
+	\theta_{1}=\frac{\pi}{2}- {ref\_elv}
+\end{equation}
+
+入射角$\theta1$与折射角$\theta2$的差值 $\varphi$ 计算公式如下：
+
+\begin{equation}
+	\phi=\theta_{1}-\theta_{2}
+\end{equation}
+
+在三角形 RSP 中，$P$ 可根据余弦定理计算得出：
+
+\begin{equation}
+	P=\sqrt{S^{2}+{R^{2}}+2SR\cos(\varphi)}
+\end{equation}
+
+其他角度关系从上图中可以得出：
+\begin{equation}
+	\gamma={\frac{\pi}{2}}-\theta_{1}
+\end{equation}
+
+
+\begin{equation}
+	\alpha =\mathrm{Sin}^{-1}(\frac{R\sin\varphi}{P})
+\end{equation}
+
+
+\begin{equation}
+	\beta=\gamma-\alpha=\frac{\pi}{2}-\theta_{1}-\sin^{-1}(\frac{R\sin\varphi}{P})
+\end{equation}
+
+同时根据三角形边角关系，可以得出ΔY、ΔZ 的计算公式如下：
+\begin{equation}
+	\Delta Y=P\cos\beta
+\end{equation}
+
+\begin{equation}
+	\Delta Z=P\sin\beta
+\end{equation}
+
+经过计算后可以得到真实水深$D(R)$：
+\begin{equation}
+	D(R)=D+\Delta Z
+\end{equation}
+
+所以如果假设光子点的真实高程为$h_r$，在海平面高度为$H$，光子点所在位置的真实水深为$d$时，其计算方式如下：
+\begin{equation}
+	h_r = H - d
+\end{equation}
+
+经处理后，得到的结果如图\ref{水下有效点示意图}所示。
+
+\begin{figure}[hbt]
+	\centering
+	\includegraphics[width=0.8\textwidth]{Underwater Effective Points.png}
+	\caption{水下有效点示意图}
+	\label{水下有效点示意图}
+\end{figure}
+
+\subsubsection{数据反栅格化}
+
+由于光学影像数据无法直接与点云数据进行叠加分析，所以需要将点云数据进行反栅格化处理。反栅格化就是将点云数据中的有效点根据超分后的栅格空间划分出点云信号区，经处理后得到对应栅格空间的信号区点云数据的过程。
+
+从栅格数据文件附带的元数据中可以得知每个栅格的左上角坐标以及其大小，这样就可以计算出每个栅格的具体范围。在本实验中，超分后的Sentinel-2影像数据的每个栅格的长和宽均为10米。接着再通过各个栅格的范围来划定点云数据，这样就可以算出每个水下有效光子点所处的栅格区块，接着再对每个区块进行垂直分割，得到该区块内不同高度的点云信号区。通过对每个信号区内的水下有效光子点进行统计分析，可以得到每个信号区内的有效点数量。根据有效点数量的分布情况，将光子信号区划分为信号区和噪声区两个类别。将有效点数量较多的栅格划分为信号区，而有效点数量较少的栅格则划分为噪声区。图\ref{数据反栅格化示意图}展示了反栅格化处理分割出水下有效光子点的过程\cite{郝}。
+
+\begin{figure}[hbt]
+	\centering
+	\includegraphics[width=0.8\textwidth]{anti rasterization.jpg}
+	\caption{数据反栅格化示意图}
+	\label{数据反栅格化示意图}
+\end{figure}
+
+本设计可以精准确定实验区内的栅格图像的大小，具体为$n$行$m$列。假设选定数据集的有效水下点的沿轨长度为$x$和垂直高度范围为$y$。假设信号区域的分布近似为一个规则的长方体，则该长方体的边界可以被精确地界定：左侧边界位于第$m_l$行的结束位置，右侧边界位于第$m_r$行的起始位置，上边界位于第$n_o$列的起始位置，而下边界则位于第$n_d$列的结束位置。完成反栅格化处理之后，该区域的最左$x_l$、最右$x_r$、最上$y_o$和最下$y_d$边界可进行准确计算：
+
+\begin{equation}
+	\begin{cases}
+		x_l  & = \frac{m_l}{m} \cdot x   \\
+		x_r  & = \frac{m_r-1}{m} \cdot x \\
+		y_o  & = \frac{n_o-1}{n} \cdot y \\
+		Wy_d & = \frac{n_d}{n} \cdot y   \\
+	\end{cases}
+\end{equation}
+
+因为信号区的分布并不不规则，所以需要逐个计算单个信号栅格所对应的反栅格区域，而位于这些区域内的点云就被归类为该信号区的信号点云。由于近海地区水下地形不会出现垂向重叠表面的特点，那么对于信号区内栅格，若其中光子点数量小于指定数量，可将该栅格内的点都视为噪声点，并直接将它们去除。
+
+通过对信号区内所有有效光子点的高度值取平均值，即可得到该信号区所对应的栅格的平均高程数据。这样就可以将这些得到的高程栅格数据与多光谱影像的栅格数据进行叠加分析，得到多源遥感数据集。
+
+\subsection{建立神经网络模型}
+
+\subsubsection{选择数据集}
+
+{Sentinel - 2 L2A} 卫星数据产品所提供的高分辨率光学图像现已广泛应用于土地监测、应急响应以及安全服务等领域。其多光谱成像仪可提供 13 个光谱波段的观测结果，其覆盖范围涵盖可见光、近红外以及短波红外区域。
+
+本设计通过使用多种分析方式进行分析可以得到这些波段与地表反演的相关性。
+
+（1）随机森林的核心是集成多个决策树进行预测，对于回归问题，其数学表达式如下。其中，$\hat{y}(\mathbf{x})$ 是对输入特征向量 $\mathbf{x}$ 的预测值，$K$ 是随机森林中决策树的数量，$f_k(\mathbf{x})$ 是第 $k$ 棵决策树所使用的预测函数。
+
+\begin{equation}
+\hat{y}(\mathbf{x}) = \frac{1}{K} \sum_{k=1}^{K} f_k(\mathbf{x})
+\end{equation}
+
+该模型中单棵决策树的预测函数如下。其中，$M$ 是决策树的叶子节点数量，$R_{k,m}$ 是第 $k$ 棵决策树的第 $m$ 个叶子节点区域，$c_{k,m}$ 是第 $k$ 棵决策树的第 $m$ 个叶子节点的预测值，$I(\cdot)$ 是指示函数，如果 $\mathbf{x}$ 属于区域 $R_{k,m}$，则 $I(\mathbf{x} \in R_{k,m}) = 1$，否则为0。
+
+\begin{equation}
+f_k(\mathbf{x}) = \sum_{m=1}^{M} c_{k,m} \cdot I(\mathbf{x} \in R_{k,m})
+\end{equation}
+
+随机森林模型依据决策树分裂过程中基尼不纯度的减少量，来衡量特征对于样本回归的贡献。该模型能够精准且有效地识别数据集中各特征对目标变量的贡献程度。因为其对异常值与噪声具备较强的不敏感性，所以能够妥善处理数据中的非线性关系以及特征之间的交互作用。此外，该模型还具备自动评估高维特征相对重要性的能力，适用于分析特征对样本子集的影响。
+
+对于节点$n$，样本数为$N_n$，类别分布为$p(n, c)$（$c$为类别），基尼不纯度定义如下：
+
+\begin{equation}
+G(n) = 1 - \sum_{c=1}^{C} [p(n, c)]^2
+\end{equation}
+
+对于纯节点（所有样本同属一类）：
+\begin{equation}
+G(n) = 0 
+\end{equation}
+
+假设特征$k$在节点 $n$ 分裂后生成左子节点 $n_{\text{left}}$ 和右子节点 $n_{\text{right}}$，则该分裂对基尼不纯度的减少量越大，说明特征 \( k \) 分裂节点的效果越显著：
+\begin{equation}
+\Delta G(n, k) = G(n) - \frac{N_{n_{\text{left}}}}{N_n} G(n_{\text{left}}) - \frac{N_{n_{\text{right}}}}{N_n} G(n_{\text{right}})
+\end{equation}
+
+特征 $k$ 的重要性为其在所有树中引起的基尼不纯度减少量的平均值如下，其中$T$为随机森林中树的总数。
+\begin{equation}
+\text{Importance}_{\text{Gini}}(k) = \frac{1}{T} \sum_{t=1}^{T} \sum_{n \in \text{nodes using feature } k \text{ in tree } t} \Delta G(n, k)
+\end{equation}
+
+对于特征 $k$，其重要性定义如下，其中$\text{Score}_{\text{original}}$为原始特征下的模型性能得分（如分类准确率、回归 R²），$\text{Score}_{\text{permuted}(k)}$为随机打乱特征 $k$ 的取值后，模型的性能得分。
+\begin{equation}
+\text{Importance}_{\text{Permutation}}(k) = \text{Score}_{\text{original}} - \text{Score}_{\text{permuted}(k)}
+\end{equation}
+
+使用随机森林模型计算特征重要性的结果如图\ref{随机森林模型特征重要性}所示。
+
+\begin{figure}[hbt]
+	\centering
+	\includegraphics[width=0.8\textwidth]{rfr_importance.png}
+	\caption{随机森林模型特征重要性}
+	\label{随机森林模型特征重要性}
+\end{figure}
+
+随机森林模型在特征间高度相关时，可能存在一个特征的重要性可能被高估，其他特征被低估的情况。这会导致其虽能建模非线性关系，但重要性评分仅反映单变量贡献，进而忽略特征组合效应。而且其重要性评分会受样本分布影响，不同训练集可能导致结果波动。
+
+（2）XGBoost算法的核心是梯度提升框架，该算法集成了多个弱学习器（树模型）构建强学习器，并通过迭代优化目标函数来构建加法模型。以下是XGBoost核心函数的核心公式。其中，$\hat{y}_i$ 是样本 $\mathbf{x}_i$ 的预测值，$K$ 是树的数量，$f_k$ 是第 $k$ 棵树的预测函数，$\mathcal{F}$ 是所有可能树函数的空间。
+
+\begin{equation}
+\hat{y}_i = \phi(\mathbf{x}_i) = \sum_{k=1}^{K} f_k(\mathbf{x}_i), \quad f_k \in \mathcal{F}
+\end{equation}
+
+XGBoost的目标函数包含损失函数和正则化项如下。其中，$l(y_i, \hat{y}_i)$ 是样本 $i$ 的损失函数（如平方损失、逻辑损失），$\Omega(f_k)$ 是第 $k$ 棵树的复杂度正则化项：
+
+\begin{equation}
+\Omega(f_k) = \gamma T + \frac{1}{2} \lambda \sum_{j=1}^{T} w_j^2
+\end{equation}
+其中，$T$ 是树的叶子节点数量，$\gamma$ 和 $\lambda$ 是正则化参数，$w_j$ 是第 $j$ 个叶子节点的权重分数。
+
+\begin{equation}
+\mathcal{L}(\phi) = \sum_{i=1}^{n} l(y_i, \hat{y}_i) + \sum_{k=1}^{K} \Omega(f_k)
+\end{equation}
+
+对于给定树结构 $q(\mathbf{x})$，最优叶子权重和目标函数如下。其中，$I_j = \{i | q(\mathbf{x}_i) = j\}$ 是叶子节点 $j$ 的样本集合
+\begin{equation}
+w_j^* = -\frac{\sum_{i \in I_j} g_i}{\sum_{i \in I_j} h_i + \lambda}\mathcal{L}^{(t)}(q) = -\frac{1}{2} \sum_{j=1}^{T} \frac{(\sum_{i \in I_j} g_i)^2}{\sum_{i \in I_j} h_i + \lambda} + \gamma T
+\end{equation}
+
+XGBoost 模型采用迭代方式训练多棵决策树，而其中的每一棵决策树均会拟合前序模型的残差。在这一过程中，特征重要性的评估取决于特征在树分裂过程中的贡献程度。该算法具备自动捕捉特征间二阶交互作用的能力，能够以直观的方式反映特征的 “被使用频率”，但可能会高估那些对简单分裂贡献较大的特征。另一个方面，XGBoost 模型更侧重于考量特征对模型性能的实际提升效果，因而在评估具有非线性关系以及复杂分裂路径的特征时表现出良好的适用性。该模型设置了正则化参数，这些参数能够有效抑制特征的过度分裂，使特征重要性得分更加稳健可靠，进而降低模型出现过拟合的风险。
+
+在XGBoost模型中，计算特征重要性默认使用的计算方式是基于分裂次数的算法。对于特征 $j$，若$K$ 为树的总数，则其重要性的计算方式如下：
+
+\begin{equation}
+\text{Importance}_j^{\text{Weight}} = \sum_{k=1}^K \sum_{t \in \text{trees}_k} \mathbb{I}(if j \text{ is used in split at node } t)
+\end{equation}
+
+其中，$\mathbb{I}(\cdot)$ 为指示函数，其计算方式如下：
+
+\begin{equation}
+\mathbb{I} = \begin{cases}
+	1, & \text{if feature } j \text{ is used in split at node } t \\
+	0, & \text{otherwise}
+\end{cases}
+\end{equation}
+
+使用XGBoost模型计算特征重要性的结果如图\ref{XGBoost模型特征重要性}所示。
+
+\begin{figure}[hbt]
+	\centering
+	\includegraphics[width=0.8\textwidth]{xgb_importance.png}
+	\caption{XGBoost模型特征重要性}
+	\label{XGBoost模型特征重要性}
+\end{figure}
+
+XGBoost算法在特征间高度相关时，一个特征的重要性可能被高估，其他特征被低估。基于基尼指数的算法对高基数特征（如连续变量）有偏差。虽能建模非线性关系，但重要性评分仅反映单变量贡献，忽略特征组合效应。
+
+（3）互信息（Mutual Information，MI）是一种基于信息论的特征重要性评估方法，用于衡量特征与目标变量之间的非线性依赖关系。其核心思想是，特征与目标的MI值越大，说明该特征包含的关于目标的信息量越多，对目标的预测越重要。该方法不依赖数据分布假设，无需假设特征或目标服从特定分布，适用于离散型、连续型或混合类型数据，并且可以捕捉任意依赖关系，包括线性关系，可检测非线性、单调或复杂函数关系。
+
+对于连续随机变量，MI使用概率密度函数 $p(x,y)$、$p(x)$ 和 $p(y)$ 表示：
+
+\begin{equation}
+I(X;Y) = \iint_{\mathcal{X} \times \mathcal{Y}} p(x,y) \log \left( \frac{p(x,y)}{p(x)p(y)} \right) \, dx \, d
+\end{equation}
+ 
+使用MI计算特征重要性的结果如图\ref{互信息特征重要性}所示。
+
+\begin{figure}[hbt]
+	\centering
+	\includegraphics[width=0.8\textwidth]{mi_importance.png}
+	\caption{互信息特征重要性}
+	\label{互信息特征重要性}
+\end{figure}
+
+使用互信息计算需估计联合概率分布，对高维数据或连续变量计算成本极高。而离散化连续变量可能引入偏差，不同离散化方法结果不稳定。并且无法区分特征的正向及负向影响。同时，对噪声鲁棒性差。噪声数据可能导致概率估计偏差，影响互信息计算准确性。
+
+（4）方差阈值特征选择法是通过计算特征的方差衡量特征的 “变异性”，方差越小的特征被认为携带的信息量越少，越可能被过滤掉。该方法仅依赖特征自身的分布，不依赖目标变量（标签），适用于数据探索初期的快速过滤。
+
+\begin{equation}
+\text{Var}(X) = \mathbb{E}[(X - \mathbb{E}[X])^2] = \frac{1}{n} \sum_{i=1}^{n} (x_i - \bar{x})^2
+\end{equation}
+
+上述公式定义了随机变量 $X$ 的方差，它衡量了数据分布的离散程度。方差越大，说明数据点偏离均值的程度越大，特征的信息量也越丰富。公式中，$\mathbb{E}[X]$ 表示 $X$ 的期望（均值），$n$ 为样本数量，$x_i$ 为第 $i$ 个样本，$\bar{x}$ 为样本均值。
+
+\begin{equation}
+\text{Importance}_j = \max(0, \text{Var}(X_j) - \theta)
+\end{equation}
+
+该公式表示方差阈值特征选择的基本思想：只有当特征 $X_j$ 的方差大于设定的阈值 $\theta$ 时，该特征才会被保留。这样可以有效过滤掉变化较小、信息量较低的特征，从而简化模型并提升性能。
+
+使用方差阈值特征选择法计算特征重要性的结果如图\ref{方差阈值特征选择}所示。
+
+\begin{figure}[hbt]
+	\centering
+	\includegraphics[width=0.8\textwidth]{vtfs.png}
+	\caption{方差阈值特征选择}
+	\label{方差阈值特征选择}
+\end{figure}
+
+方差阈值法仅考虑单变量方差，无法捕捉特征与目标变量的依赖关系。若数据已标准化（$Var(X) = 1$），则所有特征都会被保留。
+
+（5）综合特征重要性能够结合多种特征选择方法的结果，避免单一方法因模型偏好、数据分布或特征相关性带来的局限性。通过对上述多种算法计算的特征重要性进行加权汇总，可以更全面、客观地反映各特征对地表反演任务的实际贡献。其结果可以为特征筛选和模型优化提供依据，并有助于在后续的研究过程中提升模型的泛化能力，减少过拟合风险。
+
+\begin{figure}[hbt]
+	\centering
+	\includegraphics[width=0.8\textwidth]{sorted_features.png}
+	\caption{综合特征重要性}
+	\label{综合特征重要性}
+\end{figure}
+
+根据计算结果（见图\ref{综合特征重要性}）显示，Sentinel-2卫星数据的发现 B1（沿海气溶胶）、B2（蓝色）、B3（绿色）、B4（红色）和 B5（植被红边 1）波段在各种评估方法中都有一定的重要性，因此可以选择他们作为地形反演模型中的输入参数。
+
+\subsubsection{多层感知机}
+
+感知机（perceptron）是机器学习领域出现最早的模型。每个感知机有一个神经元，每个神经元包含一个输入层和一个输出层。单个感知机的结构如图\ref{感知机示意图}所示。
+
+\begin{figure}[hbt]
+	\centering
+	\includegraphics[width=0.4\textwidth]{perceptron.png}
+	\caption{感知机示意图}
+	\label{感知机示意图}
+\end{figure}
+
+其中，输入层包含 $n$ 个输入特征 $\mathbf{x} = [x_1, x_2, \ldots, x_n]^T$，每个输入特征与权重 $\mathbf{w} = [w_1, w_2, \ldots, w_n]^T$ 相乘，并加上偏置 $b$。输出层通过激活函数 $f(\cdot)$ 计算输出 $y$。
+
+\begin{equation}
+	y = f(\mathbf{w}^T \mathbf{x} + b)	
+\end{equation}
+
+多层感知机（Multi-layer Perceptron model，MLP），通过在网络中加入一个或多个由感知机构成的隐藏层可以克服线性模型的限制， 使其能处理更普遍的函数关系类型，可以适用于回归任务。其将许多全连接层堆叠在一起。每一层都输出到上面的层，直到生成最后的输出。多层感知机的结构如图\ref{MLP示意图}所示。
+
+\begin{figure}[hbt]
+	\centering
+	\includegraphics[width=0.5\textwidth]{mlp.png}
+	\caption{MLP示意图}
+	\label{MLP示意图}
+\end{figure}
+
+本设计使用的 MLP 模型采用 PyTorch 的nn.Sequential容器构建顺序模块。其包含了3层神经网络，包括 1 个输入层、1 个输出层和 2 个隐藏层，仅使用前向传播。模型的第一层隐藏层包含32个神经元并使用$ReLU$作为激活函数，第二个隐藏层包含16个神经元并使用$ReLU$作为激活函数。
+
+激活函数通过计算输入的加权和并加上偏置变量来确定该神经元是否需要被激活。其中，$ReLU$（Rectified Linear Unit）函数的实现方式较为简单，同时在各种预测任务中表现良好，其定义如下：
+
+\begin{equation}
+	\text{ReLU}(z)  = 
+	\begin{cases} 
+		1, & \text{if } z > 0 \\
+		0, & \text{otherwise} 
+	\end{cases}
+\end{equation}
+
+本次实验使用均方误差（Mean Squared Error，MSE）作为误差评估指标。均方误差作为损失函数常被用于处理回归问题，作用是用来衡量预测值与真实值之间的差异。该函数的计算方式可以用如下公式：
+
+\begin{equation}
+	\mathcal{L}(\mathbf{y}, \hat{\mathbf{y}}) = 
+	\frac{1}{2} \sum_{i=1}^{n} (y_i - \hat{y}_i)^2
+\end{equation}
+
+本设计中，将数据集中的80\%作为训练数据集，20\%作为测试数据集。通过将Adam优化器的学习率设为0.001，模型的损失函数值将会逐渐降低（见图\ref{MLP模型训练曲线图}），最终收敛到一个较小的值。训练过程中，模型的损失函数值在每次迭代中都在下降，表明模型在不断学习和改进。该模型训练50次后，可以得到较好的结果。
+
+\begin{figure}
+	\centering
+	\includegraphics[width=0.5\textwidth]{Training Curve MLP.png}
+	\caption{MLP模型训练曲线图}
+	\label{MLP模型训练曲线图}
+\end{figure}
+
+训练过程中在测试集上进行评估，最终得到测试集的损失为0.0017。由于ICESAT-2卫星数据测量的高度分辨率为0.1米，所以本设计将预测值与真实值的差异小于0.1米的样本视为准确预测。最终，训练结束后的模型在训练数据集的预测准确率为0.9579，在测试数据集的预测准确率为0.9583。
+
+\subsubsection{卷积神经网络}
+
+卷积是深度学习中一种重要的操作，广泛应用于图像处理、语音识别等领域。卷积神经网络（Convolutional Neural Network, CNN）是一种特殊的神经网络结构，能够自动从输入数据中提取特征，并进行回归或分类任务。
+
+CNN最早由 Yann LeCun 提出\cite{Lecun}，其目的主要是用于解决手写数字识别任务。卷积神经网络模型独特的卷积层结构可以关注到像素之间的邻域关系，从而更好的表达影响因素的空间分布特征\cite{李巧玲}。CNN主要包含卷积层、池化层、全连接层等结构，它可以实现对输入的数据进行处理和特征提取操作。
+
+对于输入序列$x \in \mathbb{R}^{C_{\text{in}} \times L_{\text{in}}}$，一维卷积操作可表示为：
+
+\begin{equation}
+y_{c, l} = (x * w_c)_{l} + b_c = \sum_{k=0}^{K-1} \sum_{c'=0}^{C_{\text{in}}-1} x_{c', l+k} \cdot w_{c, c', k} + b_c
+\end{equation}
+
+其中$y \in \mathbb{R}^{C_{\text{out}} \times L_{\text{out}}}$ 是输出特征图$w_c \in \mathbb{R}^{C_{\text{in}} \times K}$ 是第$c$个输出通道的卷积核，$K$是卷积核大小，$b_c$是偏置项，$L_{\text{out}} = \left\lfloor \frac{L_{\text{in}} + 2P - K}{S} \right\rfloor + 1$，其中$P$是填充，$S$是步长。
+
+如图\ref{CNN架构示意图}所示，本设计使用的 CNN 模型包含了2个一维卷积层、2个最大池化层和2个全连接层。每个卷积层的后面都连接了1个最大池化层。最大池化层的作用是对卷积层的输出进行下采样，减少特征图的尺寸，从而降低计算复杂度。两个卷积层的卷积核大小都为3，步进都为1，第一个卷积核的输出为32个通道，第二个卷积核的输出为64个通道。两个全链接层分别包含64个和16个神经元，使用$ReLU$作为激活函数。
+
+\begin{figure}
+	\centering
+	\includegraphics[width=0.8\textwidth]{CNN.png}
+	\caption{CNN架构示意图}
+	\label{CNN架构示意图}
+\end{figure}
+
+池化层可以在降低卷积层对特征所在空间位置方面的敏感性，同时可以降低卷积操作对空间降采样操作的敏感性。对于输入序列$x \in \mathbb{R}^{C \times L_{\text{in}}}$，一维最大池化操作可表示为：
+
+\begin{equation}
+y_{c, l} = \max_{k=0}^{K-1} x_{c, l \cdot S + k}
+\end{equation}
+
+其中，$y \in \mathbb{R}^{C \times L_{\text{out}}}$ 是池化后的输出，$K$是池化核大小，$S$是步长，$L_{\text{out}} = \left\lfloor \frac{L_{\text{in}} - K}{S} \right\rfloor + 1$。
+
+全连接层的定义与MLP相同，对于展平后的输入向量$x \in \mathbb{R}^{N_{\text{in}}}$，全连接层可表示为：
+
+\begin{equation}
+	y = Wx + b
+\end{equation}
+
+该模型同样采用MSE（均方误差）作为误差评估指标，Adam作为优化器，将数据集的80\%作为训练集，20\%作为测试集。通过将学习率设为0.0001，训练50次后，可以得到较好的结果。
+
+将预测值与真实值的差异小于0.1米的样本视为准确预测。最终，在训练结束后，该模型在训练数据集上的预测准确率为0.9158，在测试数据集上的预测准确率为0.9167。训练结束后在测试集的损失为0.0031。
+
+该模型的训练过程曲线如图\ref{CNN模型训练曲线}所示。
+
+\begin{figure}
+	\centering
+	\includegraphics[width=0.5\textwidth]{Training Curve CNN.png}
+	\caption{CNN模型训练曲线}
+	\label{CNN模型训练曲线}
+\end{figure}
+
+
+\subsection{克里金插值法}
+
+克里金插值法（Kriging）是一种根据协方差函数的对随机场或随机过程进行建模和插值的回归算法 。该方法一般用于在缺少观测值的位置，根据在附近位置的观察值插入中间的值（例如高程z）。克里金插值法的核心思想通过已知点的观测值的来预测未知点的值，该算法是基于空间自相关性实现的。其基本原理是通过构建一个加权平均模型，权重系数通过半方差函数计算，确保无偏性和最小预测方差，并将已知点的观测值与其空间位置之间的关系进行建模，从而在未知点进行插值。要使用克里金插值法对未知点值的值进行预测，所要进行的基本步骤如下：
+
+假设已知 $ n $ 个采样点 $ \boldsymbol{x}_1, \boldsymbol{x}_2, \dots, \boldsymbol{x}_n $ 的观测值 $ z(\boldsymbol{x}_1), z(\boldsymbol{x}_2), \dots, z(\boldsymbol{x}_n) $，待插值点为 $ \boldsymbol{x}_0 $。可以通过求解以下线性方程组确定权重系数 $ \lambda_1, \lambda_2, \dots, \lambda_n $：
+
+\begin{equation}
+\begin{cases}
+\sum_{j=1}^n \lambda_j \gamma(\boldsymbol{x}_i, \boldsymbol{x}_j) + \mu = \gamma(\boldsymbol{x}_i, \boldsymbol{x}_0) & (i = 1, 2, \dots, n) \\
+\sum_{j=1}^n \lambda_j = 1
+\end{cases}
+\end{equation}
+
+其中，$ \gamma(\boldsymbol{x}_i, \boldsymbol{x}_j) $ 为采样点 $ i $ 和 $ j $ 之间的半方差函数，$ \gamma(\boldsymbol{x}_i, \boldsymbol{x}_0) $ 为采样点 $ i $ 与待插值点 $ 0 $ 之间的半方差函数，$ \mu $ 为拉格朗日乘数（用于满足无偏性条件）。  
+
+要预测待插值点 $ \boldsymbol{x}_0 $ 的预测值 $ \hat{z}(\boldsymbol{x}_0) $ ，可以使用如下公式。其中 $ \lambda_j $ 为通过上述方程组求得的权重系数。
+
+\begin{equation}
+\hat{z}(\boldsymbol{x}_0) = \sum_{j=1}^n \lambda_j z(\boldsymbol{x}_j)
+\end{equation}
+
+假设 $ \gamma(0) $ 为半方差函数在滞后距为0时的值，则在克里金法中用于评估插值精度的预测误差方差（Kriging variance）可以通过以下公式计算：
+
+\begin{equation}
+\sigma^2_{\text{Kriging}} = \gamma(0) + \sum_{i=1}^n \sum_{j=1}^n \lambda_i \lambda_j \gamma(\boldsymbol{x}_i, \boldsymbol{x}_j) - 2 \sum_{i=1}^n \lambda_i \gamma(\boldsymbol{x}_i, \boldsymbol{x}_0)
+\end{equation}
+
+本设计将变差函数指定为球状模型。球状模型在 $0 < h \leq a $ 范围内，半方差随距离 $h $ 非线性增长，符合多数自然现象的空间分布规律。当距离超过 $a $ 时，半方差达到稳定值，体现了空间相关性的局部性。该特点适用于大多数空间数据，尤其适合具有明显空间集聚或梯度变化的场景。考虑到该模型对多数自然现象的适应性良好。
+
+对于滞后距 $h$，球状模型的半方差函数如下所示。其中，$c_0 $ 称为块金效应（Nugget Effect），表示测量误差或微观尺度变异，$c_1 $ 称为结构方差（Structure Variance），反映空间自相关引起的变异，$c_0 + c_1 $ 称为基台值（Sill），表示总变异程度，$a $ 称为变程（Range），表示空间自相关性的有效距离（超过 $a $ 后，样本间不再相关）。
+
+\begin{equation}
+\gamma(h) = 
+\begin{cases}
+0 & \text{if} h = 0 \\
+c_0 + c_1 \left[ \frac{3h}{2a} - \frac{1}{2} \left( \frac{h}{a} \right)^3 \right] & \text{if} 0 < h \leq a \\
+c_0 + c_1 & \text{if} h > a
+\end{cases}
+\end{equation}
+
+本次实验中，使用了 pykrige 软件包在 python 进行普通克里金插值计算。首先排除对异常值进行排除，然后根据扩展系数，计算查之后的网格大小。将数据点位的经纬度和高程输入OrdinaryKriging类，将变差函数指定为球状模型，以此建立插值函数模型。计算克里金插值结果后，使用GDAL软件包将预测的结果数据转换为栅格数据，并保存为GeoTIFF格式输出（具体的实现过程见附录代码部分）。

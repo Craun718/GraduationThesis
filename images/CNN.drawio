@@ -1,0 +1,75 @@
+<mxfile host="Electron" agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) draw.io/27.0.5 Chrome/134.0.6998.205 Electron/35.3.0 Safari/537.36" version="27.0.5">
+  <diagram name="第 1 页" id="mW_UZK3fDUp23huoaj4o">
+    <mxGraphModel dx="922" dy="642" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="xly0mJmhvoBqVDlgPo_Y-18" value="输入层" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="60" y="240" width="80" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="xly0mJmhvoBqVDlgPo_Y-19" value="" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="160" y="220" width="80" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="xly0mJmhvoBqVDlgPo_Y-20" value="" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="180" y="240" width="80" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="xly0mJmhvoBqVDlgPo_Y-37" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" edge="1" parent="1" source="xly0mJmhvoBqVDlgPo_Y-21">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="300" y="300" as="targetPoint" />
+            <Array as="points">
+              <mxPoint x="290" y="300" />
+              <mxPoint x="290" y="300" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="xly0mJmhvoBqVDlgPo_Y-21" value="一维卷积层" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="200" y="260" width="80" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="xly0mJmhvoBqVDlgPo_Y-23" value="" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="300" y="210" width="80" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="xly0mJmhvoBqVDlgPo_Y-24" value="" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="320" y="230" width="80" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="xly0mJmhvoBqVDlgPo_Y-25" value="" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="340" y="250" width="80" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="xly0mJmhvoBqVDlgPo_Y-26" value="" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="340" y="250" width="80" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="xly0mJmhvoBqVDlgPo_Y-40" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=-0.01;entryY=0.506;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="xly0mJmhvoBqVDlgPo_Y-27">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="459.0999999999999" y="300.72" as="targetPoint" />
+            <Array as="points">
+              <mxPoint x="460" y="300" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="xly0mJmhvoBqVDlgPo_Y-27" value="一维卷积层" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="360" y="270" width="80" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="xly0mJmhvoBqVDlgPo_Y-43" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" edge="1" parent="1" source="xly0mJmhvoBqVDlgPo_Y-31" target="xly0mJmhvoBqVDlgPo_Y-32">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="xly0mJmhvoBqVDlgPo_Y-31" value="全连接层" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="460" y="240" width="80" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="xly0mJmhvoBqVDlgPo_Y-47" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" edge="1" parent="1" source="xly0mJmhvoBqVDlgPo_Y-32" target="xly0mJmhvoBqVDlgPo_Y-46">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="xly0mJmhvoBqVDlgPo_Y-32" value="全连接层" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="580" y="240" width="80" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="xly0mJmhvoBqVDlgPo_Y-34" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.667;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="xly0mJmhvoBqVDlgPo_Y-18" target="xly0mJmhvoBqVDlgPo_Y-19">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="xly0mJmhvoBqVDlgPo_Y-45" value="ReLU" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;" vertex="1" parent="1">
+          <mxGeometry x="530" y="265" width="60" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="xly0mJmhvoBqVDlgPo_Y-46" value="输出层" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="690" y="240" width="80" height="120" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
